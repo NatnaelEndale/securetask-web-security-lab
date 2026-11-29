@@ -41,12 +41,14 @@ Tasks:
 - Build HTML structure.
 - Implement CSS styling.
 - Add JavaScript functionality.
-- Implement registration and login interfaces.
 - Implement task management interface.
+- Implement task CRUD interactions.
+- Implement search and filtering.
 - Validate user input.
+- Test responsive layouts.
 
 Milestone M2:
-Functional frontend.
+Functional frontend prototype.
 
 ## Phase 3 — Backend Development
 
@@ -55,51 +57,80 @@ Tasks:
 - Set up FastAPI.
 - Implement REST endpoints.
 - Implement application logic.
-- Integrate frontend with backend.
-- Implement authentication and authorization.
+- Implement request and response validation.
+- Implement backend unit and API integration tests.
 
 Milestone M3:
-Working backend and API.
+Working backend and REST API.
 
 ## Phase 4 — Database Integration
 
 Tasks:
 - Install PostgreSQL.
 - Design relational schema.
-- Create tables and relationships.
+- Create database tables and constraints.
 - Connect FastAPI to PostgreSQL.
-- Implement CRUD operations.
+- Implement database repository operations.
+- Configure SQLAlchemy sessions.
+- Configure Alembic migrations.
 - Verify data persistence.
+- Test database integration.
 
 Milestone M4:
-Fully functional database integration.
+Backend integrated with PostgreSQL.
+
+## Phase 4.5 — Frontend–Backend Integration
+
+Tasks:
+- Review frontend and backend architecture.
+- Configure frontend API connectivity.
+- Configure development CORS origins.
+- Implement a JavaScript API client.
+- Replace localStorage task persistence with API communication.
+- Integrate task creation and retrieval.
+- Integrate task updates, completion, restoration, and deletion.
+- Implement loading and error states.
+- Test backend failure and recovery behavior.
+- Perform end-to-end integration testing.
+- Update architecture and progress documentation.
+
+Milestone M4.5:
+Frontend and backend integrated and verified through
+the complete PostgreSQL-backed task management workflow.
 
 ## Phase 5 — Security Assessment
 
 Tasks:
 - Reconnaissance.
 - HTTP request inspection.
-- Authentication testing.
-- Authorization testing.
+- Authentication and authorization assessment.
 - SQL Injection testing.
 - XSS testing.
 - IDOR/BOLA testing.
-- CSRF testing.
+- CSRF assessment where applicable.
 - Security misconfiguration testing.
+- Document findings and evidence.
 
 Milestone M5:
 Documented security assessment.
+
+Note:
+Security testing must distinguish between controls
+that are implemented, controls that are absent,
+and vulnerabilities that are actually exploitable.
 
 ## Phase 6 — Remediation and Hardening
 
 Tasks:
 - Fix identified vulnerabilities.
 - Implement secure coding practices.
-- Improve authentication and authorization.
+- Implement and improve authentication and authorization.
+- Enforce appropriate access controls.
 - Harden database configuration.
 - Harden Nginx.
 - Configure security headers.
 - Retest identified vulnerabilities.
+- Document remediation results.
 
 Milestone M6:
 Secured application and verified remediation.
@@ -108,3 +139,9 @@ Secured application and verified remediation.
 
 No milestone is considered complete until
 its acceptance criteria have been verified.
+
+Each completed milestone must have:
+- Implemented functionality.
+- Verification and test evidence.
+- Updated documentation.
+- Appropriate Git commits.
