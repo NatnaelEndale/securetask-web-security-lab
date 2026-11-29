@@ -13,84 +13,20 @@
  * - Delete tasks
  */
 
-const STORAGE_KEY = "securetask.tasks.v1";
-
 
 // 1. Application State
 // ========================================
 
 const state = {
-    tasks: [
-        {
-            id: "task-001",
-            title: "Review network architecture",
-            description:
-                "Verify NAT, Host-only adapters, and static IP assignments.",
-            completed: true,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-        },
-        {
-            id: "task-002",
-            title: "Study JavaScript DOM manipulation",
-            description:
-                "Practice selecting and updating HTML elements.",
-            completed: false,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-        },
-        {
-            id: "task-003",
-            title: "Review HTTP fundamentals",
-            description:
-                "Understand HTTP requests, responses, and status codes.",
-            completed: false,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-        }
-    ],
+    tasks: [],
 
     filter: "all",
     searchQuery: "",
-    editingTaskId: null
+    editingTaskId: null,
+
+    isSubmitting: false,
+    pendingTaskIds: []
 };
-
-function persistTasks() {
-    try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.tasks));
-    } catch (error) {
-        console.error("Unable to save tasks.", error);
-    }
-}
-
-function loadTasks() {
-    try {
-        const storedTasks = localStorage.getItem(STORAGE_KEY);
-
-        if (storedTasks === null) {
-            return;
-        }
-
-        const parsedTasks = JSON.parse(storedTasks);
-
-        if (!Array.isArray(parsedTasks)) {
-            throw new Error("Stored tasks are not an array.");
-        }
-
-        state.tasks = parsedTasks;
-    } catch (error) {
-        console.error("Unable to load saved tasks.", error);
-    }
-}
-
-function createTaskId() {
-    if (typeof crypto !== "undefined" &&
-        typeof crypto.randomUUID === "function") {
-        return crypto.randomUUID();
-    }
-
-    return `task-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
 
 
 // ========================================
@@ -260,6 +196,19 @@ function getFilteredTasks() {
 // 5. Render All Tasks
 // ========================================
 
+function renderTaskMessage(headingText, descriptionText) {
+
+    taskListElement.replaceChildren();
+
+    const heading = document.createElement("h3");
+    heading.textContent = headingText;
+
+    const description = document.createElement("p");
+    description.textContent = descriptionText;
+
+    taskListElement.append(heading, description);
+}
+
 function renderTasks() {
 
     taskListElement.replaceChildren();
@@ -358,11 +307,10 @@ function renderDashboard() {
 // 8. Handle Task Interactions
 // ========================================
 
-function handleTaskAction(event) {
 
-    const button = event.target.closest(
-        "button[data-action]"
-    );
+async function handleTaskAction(event) {
+
+    const button = event.target.closest("button");
 
     // Ignore clicks that aren't on our action buttons.
     if (!button || !taskListElement.contains(button)) {
@@ -372,11 +320,15 @@ function handleTaskAction(event) {
     const taskId = button.dataset.taskId;
     const action = button.dataset.action;
 
+    // Prevent duplicate requests for the same task.
+    if (state.pendingTaskIds.includes(taskId)) {
+        return;
+    }
+
     const task = state.tasks.find(
-        item => item.id === taskId
+        item => String(item.id) === taskId
     );
 
-    // Make sure the task still exists.
     if (!task) {
         return;
     }
@@ -387,26 +339,12 @@ function handleTaskAction(event) {
         return;
     }
 
-    // Complete or restore a task.
-    if (action === "toggle") {
-
-        task.completed = !task.completed;
-
-        task.updatedAt = new Date().toISOString();
-
-        console.log(
-            `Task "${task.title}" is now ${
-                task.completed ? "completed" : "active"
-            }.`
-        );
-
-        persistTasks();
-        renderDashboard();
-
+    // Accept only supported API actions.
+    if (action !== "toggle" && action !== "delete") {
         return;
     }
 
-    // Delete a task.
+    // Confirm deletion before starting the request.
     if (action === "delete") {
 
         const confirmed = window.confirm(
@@ -416,14 +354,64 @@ function handleTaskAction(event) {
         if (!confirmed) {
             return;
         }
+    }
 
-        state.tasks = state.tasks.filter(
-            item => item.id !== taskId
+    // Mark this task as having a pending operation.
+    state.pendingTaskIds.push(taskId);
+
+    try {
+
+        // Complete or restore a task.
+        if (action === "toggle") {
+
+            const updatedTask = await updateTask(
+                task.id,
+                {
+                    completed: !task.completed
+                }
+            );
+
+            state.tasks = state.tasks.map(item =>
+                item.id === updatedTask.id
+                    ? updatedTask
+                    : item
+            );
+
+            console.log(
+                `Task "${updatedTask.title}" is now ${
+                    updatedTask.completed ? "completed" : "active"
+                }.`
+            );
+        }
+
+        // Delete a task.
+        if (action === "delete") {
+
+            await deleteTask(task.id);
+
+            state.tasks = state.tasks.filter(
+                item => item.id !== task.id
+            );
+
+            console.log(`Task "${task.title}" deleted.`);
+        }
+
+    } catch (error) {
+
+        console.error("Task operation failed:", error);
+
+        window.alert(
+            `Unable to complete task operation: ${error.message}`
         );
 
-        console.log(`Task "${task.title}" deleted.`);
+    } finally {
 
-        persistTasks();
+        // Always release the pending state.
+        state.pendingTaskIds =
+            state.pendingTaskIds.filter(
+                id => id !== taskId
+            );
+
         renderDashboard();
     }
 }
@@ -468,7 +456,7 @@ function closeTaskForm() {
 }
 
 
-function handleTaskFormSubmit(event) {
+async function handleTaskFormSubmit(event) {
 
     event.preventDefault();
 
@@ -491,71 +479,86 @@ function handleTaskFormSubmit(event) {
         return;
     }
 
-    const now = new Date().toISOString();
-
-    // Editing an existing task.
-    if (state.editingTaskId !== null) {
-
-        const task = state.tasks.find(
-            item => item.id === state.editingTaskId
-        );
-
-        if (!task) {
-            console.error("Task not found.");
-            closeTaskForm();
-            return;
-        }
-
-        task.title = title;
-        task.description = description;
-        task.updatedAt = now;
-
-        console.log(`Task "${title}" updated.`);
-
-    } else {
-
-        // Creating a new task.
-        const newTask = {
-            id: createTaskId(),
-
-            title: title,
-
-            description: description,
-
-            completed: false,
-
-            createdAt: now,
-
-            updatedAt: now
-        };
-
-        state.tasks.unshift(newTask);
-
-        console.log(`Task "${title}" created.`);
+    if (state.isSubmitting) {
+        return;
     }
 
-    closeTaskForm();
+    state.isSubmitting = true;
 
-    persistTasks();
-    renderDashboard();
+    submitTaskButton.disabled = true;
+    submitTaskButton.textContent = "Saving...";
+
+    try {
+
+        // Editing an existing task.
+        if (state.editingTaskId !== null) {
+
+            const updatedTask = await updateTask(
+                state.editingTaskId,
+                {
+                    title,
+                    description
+                }
+            );
+
+            state.tasks = state.tasks.map(task =>
+                task.id === updatedTask.id
+                    ? updatedTask
+                    : task
+            );
+
+            console.log(`Task "${title}" updated.`);
+
+        } else {
+
+            // Creating a new task.
+            const newTask = await createTask({
+                title,
+                description
+            });
+
+            state.tasks.unshift(newTask);
+
+            console.log(`Task "${title}" created.`);
+        }
+
+        closeTaskForm();
+        renderDashboard();
+
+    } catch (error) {
+
+        console.error("Unable to save task:", error);
+
+        window.alert(
+            `Unable to save task: ${error.message}`
+        );
+    } finally {
+
+        state.isSubmitting = false;
+
+        submitTaskButton.disabled = false;
+
+        submitTaskButton.textContent =
+           state.editingTaskId !== null
+                ? "Save changes"
+                : "Create task";
+    }
 }
-
 
 // ========================================
 // 10. Initialize Application
 // ========================================
 
-function initializeApp() {
+async function initializeApp() {
 
     console.log("SecureTask frontend initialized.");
 
-    loadTasks();
-
-    // One event listener handles all task action buttons.
+    // Register event listeners.
     taskListElement.addEventListener(
         "click",
         handleTaskAction
     );
+
     addTaskButton.addEventListener(
         "click",
         () => openTaskForm()
@@ -570,25 +573,46 @@ function initializeApp() {
         "submit",
         handleTaskFormSubmit
     );
+
     taskSearchInput.addEventListener("input", () => {
 
-       state.searchQuery = taskSearchInput.value;
+        state.searchQuery = taskSearchInput.value;
 
-       renderDashboard();
-
+        renderDashboard();
     });
-
 
     taskFilterSelect.addEventListener("change", () => {
 
-       state.filter = taskFilterSelect.value;
+        state.filter = taskFilterSelect.value;
 
-       renderDashboard();
-
+        renderDashboard();
     });
-    renderDashboard();
 
-    console.log("Application state:", state);
+    // Retrieve tasks from the backend.
+    renderTaskMessage(
+        "Loading tasks...",
+        "Please wait while your tasks are retrieved from the server."
+        );
+
+    try {
+
+        state.tasks = await getTasks();
+
+        renderDashboard();
+
+        console.log("Tasks loaded from the backend.");
+
+        console.log("Application state:", state);
+
+    } catch (error) {
+
+        console.error("Unable to load tasks:", error);
+
+        renderTaskMessage(
+            "Unable to load tasks",
+            "Please check your backend connection and refresh the page."
+            );
+    }
 }
 
 initializeApp();
