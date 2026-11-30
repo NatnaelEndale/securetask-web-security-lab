@@ -15,9 +15,15 @@ Methodology: Milestone-based
 - [x] M2 — Frontend development.
 - [x] M3 — Backend development.
 - [x] M4 — Database integration.
+- [x] M4.5 — Frontend–backend integration.
 - [ ] M5 — Security assessment.
 - [ ] M6 — Remediation and hardening.
 
 ---
 
+## Current Status
 
+M4.5 is complete pending final documentation review,
+verification, and Git integration.
+
+Next milestone: M5 — Security assessment.

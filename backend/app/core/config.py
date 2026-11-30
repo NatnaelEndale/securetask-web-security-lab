@@ -10,5 +10,13 @@ DB_NAME = os.getenv("DB_NAME", "securetask_db")
 DB_USER = os.getenv("DB_USER", "securetask_user")
 DB_PASSWORD = os.getenv("DB_PASSWORD")
 
+# Frontend CORS configuration
+FRONTEND_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("FRONTEND_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
+
 if not DB_PASSWORD:
     raise RuntimeError("DB_PASSWORD is not configured.")
